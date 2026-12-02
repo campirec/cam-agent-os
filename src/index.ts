@@ -1,27 +1,37 @@
-import 'dotenv/config';
-import { startBot } from './im/lark.js';
+import "dotenv/config";
+import { startBot } from "./im/lark.js";
+import { resolveMentions } from "./im/message-parser.js";
 
 const appId = process.env.BOT_A_APP_ID;
 const appSecret = process.env.BOT_A_APP_SECRET;
 
 if (!appId || !appSecret) {
-  console.error('缺少 BOT_A_APP_ID / BOT_A_APP_SECRET, 请检查.env');
+  console.error("缺少 BOT_A_APP_ID / BOT_A_APP_SECRET, 请检查.env");
   process.exit(1);
 }
 
-console.log('Agent OS 启动，正在建立飞书长链接...');
+console.log("Agent OS 启动，正在建立飞书长链接...");
 
 startBot({
   appId,
   appSecret,
   onMessage: async (msg, bot) => {
+    const resolved = resolveMentions(msg.text, msg.mentions);
+    console.log(`  原文: ${msg.text}`);
+    console.log(`  还原: ${resolved}`);
     console.log(
-      `[收到] chat=${msg.chatId} type=${msg.chatType} sender=${msg.senderOpenId} 内容：${msg.text}`,
+      `  mentions: ${msg.mentions.map((m) => `${m.key}=${m.name}(${m.openId})`).join(", ") || "(无)"}`,
     );
+
+    console.log(
+      `[收到] chat=${msg.chatId} threadId=${msg.threadId} rootId=${msg.rootId} sender=${msg.senderOpenId}`,
+    );
+    const hasThread = !!msg.threadId || !!msg.rootId;
     const replyId = await bot.reply(
       msg.messageId,
-      `<at user_id="${process.env.OWNER_OPENID}"></at> 收到：${msg.text}`,
+      `收到：${resolved}`,
+      hasThread,
     );
-    console.log(`[已回] message_id=${replyId}`);
+    console.log(`[已回] message_id=${replyId} inThread=${hasThread}`);
   },
 });
