@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { startBot } from "./im/lark.js";
-import { resolveMentions } from "./im/message-parser.js";
+import { resolveMentions, extractResourceKeys } from "./im/message-parser.js";
+import { join } from 'node:path'
 
 const appId = process.env.BOT_A_APP_ID;
 const appSecret = process.env.BOT_A_APP_SECRET;
@@ -27,6 +28,19 @@ startBot({
       `[收到] chat=${msg.chatId} threadId=${msg.threadId} rootId=${msg.rootId} sender=${msg.senderOpenId}`,
     );
     const hasThread = !!msg.threadId || !!msg.rootId;
+
+    const resources = extractResourceKeys(msg.messageType, msg.rawContent);
+    for (const res of resources) {
+      const savePath = await bot.downloadResource(
+        msg.messageId,
+        res.key,
+        res.type,
+        join("data", "downloads"),
+        res.fileName,
+      );
+      console.log(`  [下载] ${res.type} → ${savePath}`);
+    }
+
     const replyId = await bot.reply(
       msg.messageId,
       `收到：${resolved}`,
